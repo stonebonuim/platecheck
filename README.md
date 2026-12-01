@@ -1,6 +1,18 @@
 # platecheck
 webbio web opdracht backend
 
+## wat heeft de repo
+
+de repo hebt op dit moment alleen een post van users. hier bij hoef je alleen een naam te geven
+voorbeeld:
+```bash
+{
+  "name": "stephan"
+}
+```
+
+de route is api/v1/users
+
 ## Opstarten met Docker (aanbevolen)
 
 Je hebt alleen Docker Desktop nodig (geen lokale Node-installatie vereist):
