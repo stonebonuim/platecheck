@@ -11,10 +11,10 @@ info:
     - Het vastleggen van een bezoek (`POST /visits`) zet of werkt de status van die gebruiker voor dat restaurant automatisch bij naar `geweest` (een bestaande `personalNote` blijft behouden).
     - Elk bezoek heeft maximaal 1 rating (`UNIQUE(bezoek_id)`). Verwijderen van een bezoek verwijdert ook de bijbehorende rating (`CASCADE`).
     - Lege strings in optionele velden worden opgeslagen als `null`.
-  version: 2.0.0
+  version: 1.0.0
 
 servers:
-  - url: http://localhost:3000/api
+  - url: http://localhost:3000/api/v1
     description: Lokale ontwikkelserver
 
 paths:
@@ -153,7 +153,7 @@ paths:
     get:
       summary: Haal restaurants met individuele status op voor een gebruiker
       tags:
-        - UserRestaurants
+        - IntresseResaurants
       parameters:
         - $ref: '#/components/parameters/UserIdParam'
         - name: status
@@ -170,7 +170,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/UserRestaurant'
+                  $ref: '#/components/schemas/IntresseResaurants'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -182,7 +182,7 @@ paths:
     put:
       summary: Zet of wijzig de individuele status van een gebruiker voor een restaurant 
       tags:
-        - UserRestaurants
+        - IntresseResaurants
       parameters:
         - $ref: '#/components/parameters/UserIdParam'
         - $ref: '#/components/parameters/RestaurantIdParam'
@@ -191,20 +191,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UserRestaurantStatusInput'
+              $ref: '#/components/schemas/IntresseResaurantsStatusInput'
       responses:
         '200':
           description: Bestaande status bijgewerkt
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UserRestaurant'
+                $ref: '#/components/schemas/IntresseResaurants'
         '201':
           description: Nieuwe status aangemaakt
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UserRestaurant'
+                $ref: '#/components/schemas/IntresseResaurants'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -214,7 +214,7 @@ paths:
     delete:
       summary: Verwijder de restaurantstatus van een gebruiker 
       tags:
-        - UserRestaurants
+        - IntresseResaurants
       parameters:
         - $ref: '#/components/parameters/UserIdParam'
         - $ref: '#/components/parameters/RestaurantIdParam'
@@ -823,7 +823,7 @@ components:
               readOnly: true
               example: '2026-11-29T20:10:00Z'
 
-    UserRestaurantStatusInput:
+    IntresseResaurantsStatusInput:
       type: object
       required:
         - status
@@ -835,9 +835,9 @@ components:
           nullable: true
           example: Samen met Kim heen
 
-    UserRestaurant:
+    IntresseResaurants:
       allOf:
-        - $ref: '#/components/schemas/UserRestaurantStatusInput'
+        - $ref: '#/components/schemas/IntresseResaurantsStatusInput'
         - type: object
           required:
             - id

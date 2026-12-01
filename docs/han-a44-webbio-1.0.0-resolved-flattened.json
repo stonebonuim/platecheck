@@ -1,0 +1,1793 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Restaurant Tracker API (PlateCheck)",
+    "description": "API voor het bijhouden van restaurants, individuele statussen (`wil_nog_heen` / `geweest`), bezoeken op een datum en één optionele rating per bezoek (`0..1`).\n**Ontwerpkeuzes (MVP):** - Geen authenticatie/login in deze versie: acties worden uitgevoerd op basis van `userId`. - Elke `(userId, restaurantId)`-combinatie heeft maximaal 1 statusrij (`UNIQUE(gebruiker_id, restaurant_id)`). - Het vastleggen van een bezoek (`POST /visits`) zet of werkt de status van die gebruiker voor dat restaurant automatisch bij naar `geweest` (een bestaande `personalNote` blijft behouden). - Elk bezoek heeft maximaal 1 rating (`UNIQUE(bezoek_id)`). Verwijderen van een bezoek verwijdert ook de bijbehorende rating (`CASCADE`). - Lege strings in optionele velden worden opgeslagen als `null`.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://virtserver.swaggerhub.com/han-a44/webbio/1.0.0",
+      "description": "SwaggerHub API Auto Mocking"
+    },
+    {
+      "url": "http://localhost:3000/api/v1",
+      "description": "Lokale ontwikkelserver"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Controleer server- en databaseverbinding",
+        "responses": {
+          "200": {
+            "description": "Backend en SQLite-database zijn bereikbaar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/inline_response_200"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Haal alle gebruikers op",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximaal aantal resultaten per pagina",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "example": 50,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Aantal resultaten om over te slaan",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer",
+              "example": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lijst met gebruikers (gesorteerd op naam)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Maak een nieuwe gebruiker aan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Gebruiker aangemaakt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/users/{userId}": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Haal één gebruiker op",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Gebruikersgegevens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Verwijder een gebruiker (inclusief connecties)",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Gebruiker verwijderd"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Werk een gebruiker bij",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserUpdateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Gebruiker bijgewerkt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/users/{userId}/restaurants": {
+      "get": {
+        "tags": [
+          "IntresseResaurants"
+        ],
+        "summary": "Haal restaurants met individuele status op voor een gebruiker",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 1
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Filter op status (`wil_nog_heen` of `geweest`)",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/VisitStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lijst met statuskoppelingen inclusief restaurantgegevens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IntresseResaurants"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/users/{userId}/restaurants/{restaurantId}/status": {
+      "put": {
+        "tags": [
+          "IntresseResaurants"
+        ],
+        "summary": "Zet of wijzig de individuele status van een gebruiker voor een restaurant",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 1
+            }
+          },
+          {
+            "name": "restaurantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 2
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntresseResaurantsStatusInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Bestaande status bijgewerkt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntresseResaurants"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Nieuwe status aangemaakt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntresseResaurants"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "IntresseResaurants"
+        ],
+        "summary": "Verwijder de restaurantstatus van een gebruiker",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 1
+            }
+          },
+          {
+            "name": "restaurantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 2
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Statuskoppeling verwijderd"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/restaurants": {
+      "get": {
+        "tags": [
+          "Restaurants"
+        ],
+        "summary": "Haal alle restaurants op (optioneel filteren en pagineren)",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Zoek op restaurantnaam of stad (case-insensitive)",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string",
+              "example": "ramen"
+            }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "description": "Filter exact op stad (case-insensitive)",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string",
+              "example": "Arnhem"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximaal aantal resultaten per pagina",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "example": 50,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Aantal resultaten om over te slaan",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer",
+              "example": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lijst met restaurants (inclusief bezoekersaantal en gemiddelde score)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Restaurant"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Restaurants"
+        ],
+        "summary": "Leg een nieuw restaurant vast",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestaurantInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Restaurant aangemaakt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restaurant"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/restaurants/{restaurantId}": {
+      "get": {
+        "tags": [
+          "Restaurants"
+        ],
+        "summary": "Haal één restaurant op",
+        "parameters": [
+          {
+            "name": "restaurantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 2
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Restaurantgegevens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restaurant"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Restaurants"
+        ],
+        "summary": "Verwijder een restaurant (inclusief connecites)",
+        "parameters": [
+          {
+            "name": "restaurantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 2
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Restaurant verwijderd"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Restaurants"
+        ],
+        "summary": "Werk restaurantgegevens bij",
+        "parameters": [
+          {
+            "name": "restaurantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 2
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestaurantUpdateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Restaurant bijgewerkt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restaurant"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/restaurants/{restaurantId}/ratings": {
+      "get": {
+        "tags": [
+          "Ratings"
+        ],
+        "summary": "Haal alle ratings van een restaurant op",
+        "parameters": [
+          {
+            "name": "restaurantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 2
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximaal aantal resultaten per pagina",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "example": 50,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Aantal resultaten om over te slaan",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer",
+              "example": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lijst met ratings bij bezoeken aan dit restaurant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RestaurantRating"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/visits": {
+      "get": {
+        "tags": [
+          "Visits"
+        ],
+        "summary": "Haal bezoeken op (optioneel gefilterd op gebruiker of restaurant)",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 1
+            }
+          },
+          {
+            "name": "restaurantId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 2
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximaal aantal resultaten per pagina",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "example": 50,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Aantal resultaten om over te slaan",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer",
+              "example": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lijst met bezoeken inclusief basisinfo van gebruiker, restaurant en eventuele rating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Visit"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Visits"
+        ],
+        "summary": "Leg een nieuw bezoek vast en zet gebruikersstatus op geweest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Bezoek vastgelegd",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Visit"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/visits/{visitId}": {
+      "get": {
+        "tags": [
+          "Visits"
+        ],
+        "summary": "Haal één bezoek op",
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bezoekgegevens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Visit"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Visits"
+        ],
+        "summary": "Verwijder een bezoek en de bijbehorende rating",
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 10
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Bezoek verwijderd"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Visits"
+        ],
+        "summary": "Werk datum of notitie van een bezoek bij",
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 10
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitUpdateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Bezoek bijgewerkt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Visit"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/visits/{visitId}/rating": {
+      "get": {
+        "tags": [
+          "Ratings"
+        ],
+        "summary": "Haal de rating bij een bezoek op",
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rating voor dit bezoek",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rating"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Ratings"
+        ],
+        "summary": "Sla de rating op voor een bezoek of werk deze bij",
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 10
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RatingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Bestaande rating bijgewerkt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rating"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Rating aangemaakt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rating"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Ratings"
+        ],
+        "summary": "Verwijder de rating van een bezoek",
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "example": 10
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Rating verwijderd"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "VisitStatus": {
+        "type": "string",
+        "example": "wil_nog_heen",
+        "enum": [
+          "wil_nog_heen",
+          "geweest"
+        ]
+      },
+      "Error": {
+        "required": [
+          "error",
+          "message",
+          "statusCode",
+          "timestamp"
+        ],
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "integer",
+            "readOnly": true,
+            "example": 400
+          },
+          "error": {
+            "type": "string",
+            "readOnly": true,
+            "example": "Bad Request"
+          },
+          "message": {
+            "type": "string",
+            "readOnly": true,
+            "example": "Ongeldige invoer."
+          },
+          "details": {
+            "type": "array",
+            "nullable": true,
+            "readOnly": true,
+            "example": [
+              "name mag niet leeg zijn"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "example": "2026-11-29T20:25:00Z"
+          }
+        }
+      },
+      "UserInput": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string",
+            "example": "Sam"
+          }
+        }
+      },
+      "UserUpdateInput": {
+        "minProperties": 1,
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string",
+            "example": "Sam de Vries"
+          }
+        }
+      },
+      "UserSummary": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "readOnly": true,
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "Sam"
+          }
+        }
+      },
+      "User": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/UserInput"
+          },
+          {
+            "required": [
+              "createdAt",
+              "id",
+              "updatedAt"
+            ],
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "readOnly": true,
+                "example": 1
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "readOnly": true,
+                "example": "2026-11-29T19:00:00Z"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "readOnly": true,
+                "example": "2026-11-29T20:10:00Z"
+              }
+            }
+          }
+        ]
+      },
+      "RestaurantInput": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 150,
+            "minLength": 1,
+            "type": "string",
+            "example": "Ramen Plaza"
+          },
+          "note": {
+            "type": "string",
+            "description": "Algemene beschrijving of tip over het restaurant",
+            "nullable": true,
+            "example": "De tonkotsu ramen is een aanrader"
+          },
+          "city": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string",
+            "nullable": true,
+            "example": "Arnhem"
+          },
+          "address": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string",
+            "nullable": true,
+            "example": "Kerkstraat 12"
+          }
+        }
+      },
+      "RestaurantUpdateInput": {
+        "minProperties": 1,
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 150,
+            "minLength": 1,
+            "type": "string",
+            "example": "Ramen Plaza Arnhem"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "example": "Reserveren aanbevolen in het weekend"
+          },
+          "city": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string",
+            "nullable": true,
+            "example": "Arnhem"
+          },
+          "address": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string",
+            "nullable": true,
+            "example": "Kerkstraat 12"
+          }
+        }
+      },
+      "RestaurantSummary": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "readOnly": true,
+            "example": 2
+          },
+          "name": {
+            "type": "string",
+            "example": "Ramen Plaza"
+          },
+          "city": {
+            "type": "string",
+            "nullable": true,
+            "example": "Arnhem"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "example": "Kerkstraat 12"
+          }
+        }
+      },
+      "Restaurant": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RestaurantInput"
+          },
+          {
+            "required": [
+              "averageScore",
+              "createdAt",
+              "id",
+              "updatedAt",
+              "visitCount"
+            ],
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "readOnly": true,
+                "example": 2
+              },
+              "visitCount": {
+                "type": "integer",
+                "readOnly": true,
+                "example": 3
+              },
+              "averageScore": {
+                "type": "number",
+                "format": "float",
+                "nullable": true,
+                "readOnly": true,
+                "example": 4.5
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "readOnly": true,
+                "example": "2026-11-29T19:05:00Z"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "readOnly": true,
+                "example": "2026-11-29T20:10:00Z"
+              }
+            }
+          }
+        ]
+      },
+      "IntresseResaurantsStatusInput": {
+        "required": [
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/VisitStatus"
+          },
+          "personalNote": {
+            "type": "string",
+            "nullable": true,
+            "example": "Samen met Kim heen"
+          }
+        }
+      },
+      "IntresseResaurants": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IntresseResaurantsStatusInput"
+          },
+          {
+            "required": [
+              "createdAt",
+              "id",
+              "restaurant",
+              "restaurantId",
+              "updatedAt",
+              "userId"
+            ],
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "readOnly": true,
+                "example": 5
+              },
+              "userId": {
+                "type": "integer",
+                "readOnly": true,
+                "example": 1
+              },
+              "restaurantId": {
+                "type": "integer",
+                "readOnly": true,
+                "example": 2
+              },
+              "restaurant": {
+                "$ref": "#/components/schemas/RestaurantSummary"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "readOnly": true,
+                "example": "2026-11-29T19:08:00Z"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "readOnly": true,
+                "example": "2026-11-29T20:10:00Z"
+              }
+            }
+          }
+        ]
+      },
+      "VisitInput": {
+        "required": [
+          "restaurantId",
+          "userId",
+          "visitedOn"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "minimum": 1,
+            "type": "integer",
+            "example": 1
+          },
+          "restaurantId": {
+            "minimum": 1,
+            "type": "integer",
+            "example": 2
+          },
+          "visitedOn": {
+            "type": "string",
+            "description": "Datum van bezoek (`YYYY-MM-DD`, niet in de toekomst)",
+            "format": "date",
+            "example": "2026-11-20"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "example": "Heerlijke tonkotsu gehad"
+          }
+        }
+      },
+      "VisitUpdateInput": {
+        "minProperties": 1,
+        "type": "object",
+        "properties": {
+          "visitedOn": {
+            "type": "string",
+            "description": "Datum van bezoek (`YYYY-MM-DD`, niet in de toekomst)",
+            "format": "date",
+            "example": "2026-11-21"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "example": "Toch met extra gyoza erbij"
+          }
+        }
+      },
+      "Visit": {
+        "required": [
+          "createdAt",
+          "id",
+          "note",
+          "rating",
+          "restaurant",
+          "restaurantId",
+          "updatedAt",
+          "user",
+          "userId",
+          "visitedOn"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "readOnly": true,
+            "example": 10
+          },
+          "userId": {
+            "type": "integer",
+            "readOnly": true,
+            "example": 1
+          },
+          "restaurantId": {
+            "type": "integer",
+            "readOnly": true,
+            "example": 2
+          },
+          "visitedOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-11-20"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "example": "Heerlijke tonkotsu gehad"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "restaurant": {
+            "$ref": "#/components/schemas/RestaurantSummary"
+          },
+          "rating": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Rating"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "example": "2026-11-29T19:10:00Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "example": "2026-11-29T19:10:00Z"
+          }
+        }
+      },
+      "RatingInput": {
+        "required": [
+          "score"
+        ],
+        "type": "object",
+        "properties": {
+          "score": {
+            "maximum": 5,
+            "minimum": 1,
+            "type": "integer",
+            "example": 5
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string",
+            "nullable": true,
+            "example": "Topavond"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "example": "Snelle service en super smaakvolle bouillon"
+          }
+        }
+      },
+      "Rating": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RatingInput"
+          },
+          {
+            "required": [
+              "createdAt",
+              "id",
+              "updatedAt",
+              "visitId"
+            ],
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "readOnly": true,
+                "example": 25
+              },
+              "visitId": {
+                "type": "integer",
+                "readOnly": true,
+                "example": 10
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "readOnly": true,
+                "example": "2026-11-29T19:15:00Z"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "readOnly": true,
+                "example": "2026-11-29T19:15:00Z"
+              }
+            }
+          }
+        ]
+      },
+      "RestaurantRating": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Rating"
+          },
+          {
+            "required": [
+              "user",
+              "visitedOn"
+            ],
+            "type": "object",
+            "properties": {
+              "visitedOn": {
+                "type": "string",
+                "format": "date",
+                "readOnly": true,
+                "example": "2026-11-20"
+              },
+              "user": {
+                "$ref": "#/components/schemas/UserSummary"
+              }
+            }
+          }
+        ]
+      },
+      "inline_response_200": {
+        "required": [
+          "database",
+          "ok",
+          "timestamp"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": true
+          },
+          "database": {
+            "type": "string",
+            "example": "connected"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-29T20:25:00Z"
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Verkeerde of onvolledige invoer door de gebruiker",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "statusCode": 400,
+              "error": "Bad Request",
+              "message": "Ongeldige invoer.",
+              "details": [
+                "name mag niet leeg zijn"
+              ],
+              "timestamp": "2026-11-29T20:25:00Z"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Het opgevraagde item bestaat niet",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "statusCode": 404,
+              "error": "Not Found",
+              "message": "Het opgevraagde record is niet gevonden.",
+              "timestamp": "2026-11-29T20:25:00Z"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Record bestaat al of conflicteert met een unieke constraint",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "statusCode": 409,
+              "error": "Conflict",
+              "message": "Er bestaat al een restaurant met deze naam en locatie.",
+              "timestamp": "2026-11-29T20:25:00Z"
+            }
+          }
+        }
+      },
+      "InternalServerError": {
+        "description": "Onverwachte serverfout of databasefout",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "statusCode": 500,
+              "error": "Internal Server Error",
+              "message": "Er is een onverwachte fout opgetreden op de server. Probeer het later opnieuw.",
+              "timestamp": "2026-11-29T20:25:00Z"
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "UserIdParam": {
+        "name": "userId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "minimum": 1,
+          "type": "integer",
+          "example": 1
+        }
+      },
+      "RestaurantIdParam": {
+        "name": "restaurantId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "minimum": 1,
+          "type": "integer",
+          "example": 2
+        }
+      },
+      "VisitIdParam": {
+        "name": "visitId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "minimum": 1,
+          "type": "integer",
+          "example": 10
+        }
+      },
+      "LimitParam": {
+        "name": "limit",
+        "in": "query",
+        "description": "Maximaal aantal resultaten per pagina",
+        "required": false,
+        "schema": {
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer",
+          "example": 50,
+          "default": 50
+        }
+      },
+      "OffsetParam": {
+        "name": "offset",
+        "in": "query",
+        "description": "Aantal resultaten om over te slaan",
+        "required": false,
+        "schema": {
+          "minimum": 0,
+          "type": "integer",
+          "example": 0,
+          "default": 0
+        }
+      }
+    }
+  }
+}
