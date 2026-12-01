@@ -2,13 +2,14 @@ openapi: 3.0.3
 info:
   title: Restaurant Tracker API (PlateCheck)
   description: >-
-    API voor het bijhouden van restaurants, individuele statussen (`wil_nog_heen` / `geweest`),
-    bezoeken op een datum en één optionele rating per bezoek (`0..1`).
+    API voor het bijhouden van restaurants, individuele statussen in `intresserestaurant`
+    (`wil_nog_heen` / `geweest`), bezoeken op een datum en één optionele rating per bezoek (`0..1`).
 
     **Ontwerpkeuzes (MVP):**
-    - Geen authenticatie/login in deze versie: acties worden uitgevoerd op basis van `userId`.
-    - Elke `(userId, restaurantId)`-combinatie heeft maximaal 1 statusrij (`UNIQUE(gebruiker_id, restaurant_id)`).
-    - Het vastleggen van een bezoek (`POST /visits`) zet of werkt de status van die gebruiker voor dat restaurant automatisch bij naar `geweest` (een bestaande `personalNote` blijft behouden).
+    - Geen authenticatie/login in deze versie: acties worden uitgevoerd op basis van `gebruiker_id`.
+    - Veldnamen in de API sluiten direct aan op `datamodelv2.png` (met tabelnaam `intresserestaurant` voor `gebruiker_restaurants`).
+    - Elke `(gebruiker_id, restaurant_id)`-combinatie heeft maximaal 1 statusrij (`UNIQUE(gebruiker_id, restaurant_id)`).
+    - Het vastleggen van een bezoek (`POST /visits`) zet of werkt de status van die gebruiker voor dat restaurant automatisch bij naar `geweest` (een bestaande `persoonlijke_notitie` blijft behouden).
     - Elk bezoek heeft maximaal 1 rating (`UNIQUE(bezoek_id)`). Verwijderen van een bezoek verwijdert ook de bijbehorende rating (`CASCADE`).
     - Lege strings in optionele velden worden opgeslagen als `null`.
   version: 1.0.0
@@ -134,7 +135,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
     delete:
-      summary: Verwijder een gebruiker (inclusief connecties)
+      summary: Verwijder een gebruiker (inclusief intresserestaurant, bezoeken en ratings)
       tags:
         - Users
       parameters:
@@ -151,9 +152,9 @@ paths:
 
   /users/{userId}/restaurants:
     get:
-      summary: Haal restaurants met individuele status op voor een gebruiker
+      summary: Haal restaurants met individuele status op voor een gebruiker (`intresserestaurant`)
       tags:
-        - IntresseResaurants
+        - IntresseRestaurant
       parameters:
         - $ref: '#/components/parameters/UserIdParam'
         - name: status
@@ -170,7 +171,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/IntresseResaurants'
+                  $ref: '#/components/schemas/IntresseRestaurant'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -180,9 +181,9 @@ paths:
 
   /users/{userId}/restaurants/{restaurantId}/status:
     put:
-      summary: Zet of wijzig de individuele status van een gebruiker voor een restaurant 
+      summary: Zet of wijzig de individuele status van een gebruiker voor een restaurant (upsert)
       tags:
-        - IntresseResaurants
+        - IntresseRestaurant
       parameters:
         - $ref: '#/components/parameters/UserIdParam'
         - $ref: '#/components/parameters/RestaurantIdParam'
@@ -191,20 +192,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/IntresseResaurantsStatusInput'
+              $ref: '#/components/schemas/IntresseRestaurantStatusInput'
       responses:
         '200':
           description: Bestaande status bijgewerkt
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IntresseResaurants'
+                $ref: '#/components/schemas/IntresseRestaurant'
         '201':
           description: Nieuwe status aangemaakt
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IntresseResaurants'
+                $ref: '#/components/schemas/IntresseRestaurant'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -212,9 +213,9 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
     delete:
-      summary: Verwijder de restaurantstatus van een gebruiker 
+      summary: Verwijder de restaurantstatus van een gebruiker
       tags:
-        - IntresseResaurants
+        - IntresseRestaurant
       parameters:
         - $ref: '#/components/parameters/UserIdParam'
         - $ref: '#/components/parameters/RestaurantIdParam'
@@ -242,7 +243,7 @@ paths:
             type: string
             minLength: 1
             example: ramen
-        - name: city
+        - name: stad
           in: query
           required: false
           description: Filter exact op stad (case-insensitive)
@@ -337,7 +338,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
     delete:
-      summary: Verwijder een restaurant (inclusief connecites)
+      summary: Verwijder een restaurant (inclusief intresserestaurant, bezoeken en ratings)
       tags:
         - Restaurants
       parameters:
@@ -354,7 +355,7 @@ paths:
 
   /restaurants/{restaurantId}/ratings:
     get:
-      summary: Haal alle ratings van een restaurant op 
+      summary: Haal alle ratings van een restaurant op (nieuwste bezoek eerst)
       tags:
         - Ratings
       parameters:
@@ -379,18 +380,18 @@ paths:
 
   /visits:
     get:
-      summary: Haal bezoeken op (optioneel gefilterd op gebruiker of restaurant)
+      summary: Haal bezoeken op (optioneel gefilterd op gebruiker of restaurant, nieuwste eerst)
       tags:
         - Visits
       parameters:
-        - name: userId
+        - name: gebruiker_id
           in: query
           required: false
           schema:
             type: integer
             minimum: 1
             example: 1
-        - name: restaurantId
+        - name: restaurant_id
           in: query
           required: false
           schema:
@@ -413,7 +414,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
     post:
-      summary: Leg een nieuw bezoek vast en zet gebruikersstatus op geweest
+      summary: Leg een nieuw bezoek vast en zet gebruikersstatus op `geweest`
       tags:
         - Visits
       requestBody:
@@ -499,7 +500,7 @@ paths:
 
   /visits/{visitId}/rating:
     get:
-      summary: Haal de rating bij een bezoek op
+      summary: Haal de rating (`0..1`) bij een bezoek op
       tags:
         - Ratings
       parameters:
@@ -518,7 +519,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
     put:
-      summary: Sla de rating op voor een bezoek of werk deze bij 
+      summary: Sla de rating op voor een bezoek of werk deze bij (upsert)
       tags:
         - Ratings
       parameters:
@@ -645,7 +646,7 @@ components:
           items:
             type: string
           example:
-            - "name mag niet leeg zijn"
+            - "naam mag niet leeg zijn"
         timestamp:
           type: string
           format: date-time
@@ -655,9 +656,9 @@ components:
     UserInput:
       type: object
       required:
-        - name
+        - naam
       properties:
-        name:
+        naam:
           type: string
           minLength: 1
           maxLength: 100
@@ -667,7 +668,7 @@ components:
       type: object
       minProperties: 1
       properties:
-        name:
+        naam:
           type: string
           minLength: 1
           maxLength: 100
@@ -676,14 +677,14 @@ components:
     UserSummary:
       type: object
       required:
-        - id
-        - name
+        - gebruiker_id
+        - naam
       properties:
-        id:
+        gebruiker_id:
           type: integer
           readOnly: true
           example: 1
-        name:
+        naam:
           type: string
           example: Sam
 
@@ -692,20 +693,20 @@ components:
         - $ref: '#/components/schemas/UserInput'
         - type: object
           required:
-            - id
-            - createdAt
-            - updatedAt
+            - gebruiker_id
+            - aangemaakt_op
+            - bijgewerkt_op
           properties:
-            id:
+            gebruiker_id:
               type: integer
               readOnly: true
               example: 1
-            createdAt:
+            aangemaakt_op:
               type: string
               format: date-time
               readOnly: true
               example: '2026-11-29T19:00:00Z'
-            updatedAt:
+            bijgewerkt_op:
               type: string
               format: date-time
               readOnly: true
@@ -714,25 +715,25 @@ components:
     RestaurantInput:
       type: object
       required:
-        - name
+        - naam
       properties:
-        name:
+        naam:
           type: string
           minLength: 1
           maxLength: 150
           example: Ramen Plaza
-        note:
+        notitie:
           type: string
           nullable: true
           description: Algemene beschrijving of tip over het restaurant
           example: De tonkotsu ramen is een aanrader
-        city:
+        stad:
           type: string
           minLength: 1
           maxLength: 100
           nullable: true
           example: Arnhem
-        address:
+        adres:
           type: string
           minLength: 1
           maxLength: 200
@@ -743,22 +744,22 @@ components:
       type: object
       minProperties: 1
       properties:
-        name:
+        naam:
           type: string
           minLength: 1
           maxLength: 150
           example: Ramen Plaza Arnhem
-        note:
+        notitie:
           type: string
           nullable: true
           example: Reserveren aanbevolen in het weekend
-        city:
+        stad:
           type: string
           minLength: 1
           maxLength: 100
           nullable: true
           example: Arnhem
-        address:
+        adres:
           type: string
           minLength: 1
           maxLength: 200
@@ -768,21 +769,21 @@ components:
     RestaurantSummary:
       type: object
       required:
-        - id
-        - name
+        - restaurant_id
+        - naam
       properties:
-        id:
+        restaurant_id:
           type: integer
           readOnly: true
           example: 2
-        name:
+        naam:
           type: string
           example: Ramen Plaza
-        city:
+        stad:
           type: string
           nullable: true
           example: Arnhem
-        address:
+        adres:
           type: string
           nullable: true
           example: Kerkstraat 12
@@ -792,81 +793,81 @@ components:
         - $ref: '#/components/schemas/RestaurantInput'
         - type: object
           required:
-            - id
-            - visitCount
-            - averageScore
-            - createdAt
-            - updatedAt
+            - restaurant_id
+            - bezoek_aantal
+            - gemiddelde_score
+            - aangemaakt_op
+            - bijgewerkt_op
           properties:
-            id:
+            restaurant_id:
               type: integer
               readOnly: true
               example: 2
-            visitCount:
+            bezoek_aantal:
               type: integer
               readOnly: true
               example: 3
-            averageScore:
+            gemiddelde_score:
               type: number
               format: float
               nullable: true
               readOnly: true
               example: 4.5
-            createdAt:
+            aangemaakt_op:
               type: string
               format: date-time
               readOnly: true
               example: '2026-11-29T19:05:00Z'
-            updatedAt:
+            bijgewerkt_op:
               type: string
               format: date-time
               readOnly: true
               example: '2026-11-29T20:10:00Z'
 
-    IntresseResaurantsStatusInput:
+    IntresseRestaurantStatusInput:
       type: object
       required:
         - status
       properties:
         status:
           $ref: '#/components/schemas/VisitStatus'
-        personalNote:
+        persoonlijke_notitie:
           type: string
           nullable: true
           example: Samen met Kim heen
 
-    IntresseResaurants:
+    IntresseRestaurant:
       allOf:
-        - $ref: '#/components/schemas/IntresseResaurantsStatusInput'
+        - $ref: '#/components/schemas/IntresseRestaurantStatusInput'
         - type: object
           required:
-            - id
-            - userId
-            - restaurantId
+            - intresserestaurant_id
+            - gebruiker_id
+            - restaurant_id
             - restaurant
-            - createdAt
-            - updatedAt
+            - aangemaakt_op
+            - bijgewerkt_op
           properties:
-            id:
+            intresserestaurant_id:
               type: integer
               readOnly: true
               example: 5
-            userId:
+            gebruiker_id:
               type: integer
               readOnly: true
               example: 1
-            restaurantId:
+            restaurant_id:
               type: integer
               readOnly: true
               example: 2
             restaurant:
               $ref: '#/components/schemas/RestaurantSummary'
-            createdAt:
+            aangemaakt_op:
               type: string
               format: date-time
               readOnly: true
               example: '2026-11-29T19:08:00Z'
-            updatedAt:
+            bijgewerkt_op:
               type: string
               format: date-time
               readOnly: true
@@ -875,24 +876,24 @@ components:
     VisitInput:
       type: object
       required:
-        - userId
-        - restaurantId
-        - visitedOn
+        - gebruiker_id
+        - restaurant_id
+        - datum
       properties:
-        userId:
+        gebruiker_id:
           type: integer
           minimum: 1
           example: 1
-        restaurantId:
+        restaurant_id:
           type: integer
           minimum: 1
           example: 2
-        visitedOn:
+        datum:
           type: string
           format: date
           description: Datum van bezoek (`YYYY-MM-DD`, niet in de toekomst)
           example: '2026-11-20'
-        note:
+        notitie:
           type: string
           nullable: true
           example: Heerlijke tonkotsu gehad
@@ -901,12 +902,12 @@ components:
       type: object
       minProperties: 1
       properties:
-        visitedOn:
+        datum:
           type: string
           format: date
           description: Datum van bezoek (`YYYY-MM-DD`, niet in de toekomst)
           example: '2026-11-21'
-        note:
+        notitie:
           type: string
           nullable: true
           example: Toch met extra gyoza erbij
@@ -914,38 +915,38 @@ components:
     Visit:
       type: object
       required:
-        - id
-        - userId
-        - restaurantId
-        - visitedOn
-        - note
-        - user
+        - bezoek_id
+        - gebruiker_id
+        - restaurant_id
+        - datum
+        - notitie
+        - gebruiker
         - restaurant
         - rating
-        - createdAt
-        - updatedAt
+        - aangemaakt_op
+        - bijgewerkt_op
       properties:
-        id:
+        bezoek_id:
           type: integer
           readOnly: true
           example: 10
-        userId:
+        gebruiker_id:
           type: integer
           readOnly: true
           example: 1
-        restaurantId:
+        restaurant_id:
           type: integer
           readOnly: true
           example: 2
-        visitedOn:
+        datum:
           type: string
           format: date
           example: '2026-11-20'
-        note:
+        notitie:
           type: string
           nullable: true
           example: Heerlijke tonkotsu gehad
-        user:
+        gebruiker:
           $ref: '#/components/schemas/UserSummary'
         restaurant:
           $ref: '#/components/schemas/RestaurantSummary'
@@ -953,12 +954,12 @@ components:
           allOf:
             - $ref: '#/components/schemas/Rating'
           nullable: true
-        createdAt:
+        aangemaakt_op:
           type: string
           format: date-time
           readOnly: true
           example: '2026-11-29T19:10:00Z'
-        updatedAt:
+        bijgewerkt_op:
           type: string
           format: date-time
           readOnly: true
@@ -974,13 +975,13 @@ components:
           minimum: 1
           maximum: 5
           example: 5
-        title:
+        titel:
           type: string
           minLength: 1
           maxLength: 120
           nullable: true
           example: Topavond
-        description:
+        beschrijving:
           type: string
           nullable: true
           example: Snelle service en super smaakvolle bouillon
@@ -990,25 +991,25 @@ components:
         - $ref: '#/components/schemas/RatingInput'
         - type: object
           required:
-            - id
-            - visitId
-            - createdAt
-            - updatedAt
+            - rating_id
+            - bezoek_id
+            - aangemaakt_op
+            - bijgewerkt_op
           properties:
-            id:
+            rating_id:
               type: integer
               readOnly: true
               example: 25
-            visitId:
+            bezoek_id:
               type: integer
               readOnly: true
               example: 10
-            createdAt:
+            aangemaakt_op:
               type: string
               format: date-time
               readOnly: true
               example: '2026-11-29T19:15:00Z'
-            updatedAt:
+            bijgewerkt_op:
               type: string
               format: date-time
               readOnly: true
@@ -1019,15 +1020,15 @@ components:
         - $ref: '#/components/schemas/Rating'
         - type: object
           required:
-            - visitedOn
-            - user
+            - datum
+            - gebruiker
           properties:
-            visitedOn:
+            datum:
               type: string
               format: date
               readOnly: true
               example: '2026-11-20'
-            user:
+            gebruiker:
               $ref: '#/components/schemas/UserSummary'
 
   responses:
@@ -1042,7 +1043,7 @@ components:
             error: Bad Request
             message: Ongeldige invoer.
             details:
-              - "name mag niet leeg zijn"
+              - "naam mag niet leeg zijn"
             timestamp: '2026-11-29T20:25:00Z'
 
     NotFound:
