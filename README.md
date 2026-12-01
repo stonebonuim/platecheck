@@ -7,7 +7,7 @@ de repo hebt op dit moment alleen een post van users. hier bij hoef je alleen ee
 voorbeeld:
 ```bash
 {
-  "name": "stephan"
+  "name": "naam"
 }
 ```
 
