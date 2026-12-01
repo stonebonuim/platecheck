@@ -22,7 +22,6 @@ docker compose up --build
 ```
 
 - De backend draait daarna op `http://localhost:3000`.
-- TypeORM-migrations worden automatisch uitgevoerd bij het opstarten.
 - De SQLite-database wordt bewaard in `database/platecheck.sqlite`.
 - Stoppen: `docker compose down`.
 
