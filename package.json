@@ -6,11 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
-    "typeorm": "typeorm-ts-node-commonjs -d src/db/data-source.ts",
-    "db:migrate": "typeorm-ts-node-commonjs migration:run -d src/db/data-source.ts",
-    "db:revert": "typeorm-ts-node-commonjs migration:revert -d src/db/data-source.ts"
-  },
+    "typecheck": "tsc --noEmit"
+      },
   "dependencies": {
     "better-sqlite3": "^11.8.1",
     "next": "^15.3.0",

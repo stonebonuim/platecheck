@@ -1,7 +1,7 @@
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn } from "typeorm";
 
-@Entity("gebruikers")
-export class gebruikers {
+@Entity("Gebruikers")
+export class Gebruikers {
     @PrimaryGeneratedColumn()
     gebruiker_id!: number;
 

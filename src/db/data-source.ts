@@ -2,7 +2,7 @@ import "reflect-metadata";
 import fs from "node:fs";
 import path from "node:path";
 import { DataSource } from "typeorm";
-import { gebruikers } from "./entities/gebruikers";
+import { Gebruikers } from "./entities/Gebruikers";
 
 const databasePath = path.resolve(
   process.cwd(),
@@ -11,17 +11,13 @@ const databasePath = path.resolve(
 
 fs.mkdirSync(path.dirname(databasePath), { recursive: true });
 
-if (gebruikers.name !== "gebruikers") {
-  Object.defineProperty(gebruikers, "naam", { value: "gebruikers" });
-}
 
 export const AppDataSource = new DataSource({
   type: "better-sqlite3",
   database: databasePath,
-  synchronize: process.env.NODE_ENV !== "production",
+  synchronize: true,
   logging: process.env.NODE_ENV === "development",
-  entities: [gebruikers],
-  migrations: [],
+  entities: [Gebruikers],
 });
 
 const globalForDb = globalThis as typeof globalThis & {
