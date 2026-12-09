@@ -7,7 +7,7 @@ de repo hebt op dit moment alleen een post van users. hier bij hoef je alleen ee
 voorbeeld:
 ```bash
 {
-  "name": "naam"
+  "naam": "naam"
 }
 ```
 
@@ -31,6 +31,5 @@ Zorg voor Node.js 22+, kopieer eventueel `.env.example` naar `.env` en draai:
 
 ```bash
 npm ci
-npm run db:migrate
 npm run dev
 ```
