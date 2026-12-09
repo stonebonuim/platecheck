@@ -1,4 +1,4 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn, UpdateDateColumn, Unique } from "typeorm";
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn, UpdateDateColumn, Unique, type Relation } from "typeorm";
 import { Gebruiker } from "./Gebruiker";
 import { Restaurant } from "./Restaurant";
 
@@ -15,14 +15,14 @@ export class IntresseRestaurant {
 
   @ManyToOne(() => Gebruiker, (g) => g.intresses, { nullable: false, onDelete: "CASCADE" })
   @JoinColumn({ name: "gebruiker_id" })
-  gebruiker!: Gebruiker;
+  gebruiker!: Relation<Gebruiker>;
 
   @Column()
   restaurant_id!: number;
 
   @ManyToOne(() => Restaurant, (r) => r.intresses, { nullable: false, onDelete: "CASCADE" })
   @JoinColumn({ name: "restaurant_id" })
-  restaurant!: Restaurant;
+  restaurant!: Relation<Restaurant>;
 
   @Column({ type: "simple-enum", enum: ["wil_nog_heen", "geweest"] })
   status!: IntresseStatus;

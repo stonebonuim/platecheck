@@ -1,4 +1,4 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, OneToMany } from "typeorm";
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, OneToMany, type Relation } from "typeorm";
 import { Bezoek } from "./Bezoek";
 import { IntresseRestaurant } from "./IntresseRestaurant";
 
@@ -26,9 +26,9 @@ export class Restaurant {
     bijgewerkt_op!: Date;
 
     @OneToMany(() => Bezoek, (b) => b.restaurant)
-    bezoeken!: Bezoek[];
+    bezoeken!: Relation<Bezoek[]>;
 
     @OneToMany(() => IntresseRestaurant, (i) => i.restaurant)
-    intresses!: IntresseRestaurant[];
+    intresses!: Relation<IntresseRestaurant[]>;
     
 }

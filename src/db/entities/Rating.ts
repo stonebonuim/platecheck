@@ -1,4 +1,4 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToOne, JoinColumn, CreateDateColumn, UpdateDateColumn, Check } from "typeorm";
+import { Entity, PrimaryGeneratedColumn, Column, OneToOne, JoinColumn, CreateDateColumn, UpdateDateColumn, Check, type Relation } from "typeorm";
 import { Bezoek } from "./Bezoek";
 
 @Entity("ratings")
@@ -12,7 +12,7 @@ export class Rating {
 
   @OneToOne(() => Bezoek, (b) => b.rating, { nullable: false, onDelete: "CASCADE" })
   @JoinColumn({ name: "bezoek_id" })
-  bezoek!: Bezoek;
+  bezoek!: Relation<Bezoek>;
 
   @Column({ type: "integer" })
   score!: number;

@@ -2,7 +2,11 @@ import "reflect-metadata";
 import fs from "node:fs";
 import path from "node:path";
 import { DataSource } from "typeorm";
-import { Gebruikers } from "./entities/Gebruikers";
+import { Gebruiker } from "./entities/Gebruiker";
+import { Restaurant } from "./entities/Restaurant";
+import { Bezoek } from "./entities/Bezoek";
+import { IntresseRestaurant } from "./entities/IntresseRestaurant";
+import { Rating } from "./entities/Rating";
 
 const databasePath = path.resolve(
   process.cwd(),
@@ -17,7 +21,7 @@ export const AppDataSource = new DataSource({
   database: databasePath,
   synchronize: true,
   logging: process.env.NODE_ENV === "development",
-  entities: [Gebruikers],
+  entities: [Gebruiker, Restaurant, Bezoek, IntresseRestaurant, Rating],
 });
 
 const globalForDb = globalThis as typeof globalThis & {
