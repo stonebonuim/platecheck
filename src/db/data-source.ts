@@ -24,27 +24,20 @@ export const AppDataSource = new DataSource({
   entities: [Gebruiker, Restaurant, Bezoek, IntresseRestaurant, Rating],
 });
 
-const globalForDb = globalThis as typeof globalThis & {
-  __platecheckDataSourcePromise?: Promise<DataSource>;
-};
+let dataSourcePromise: Promise<DataSource> | undefined;
 
-
-export async function getDataSource(): Promise<DataSource> {
-  if (AppDataSource.isInitialized) {
-    return AppDataSource;
-  }
-
-  if (!globalForDb.__platecheckDataSourcePromise) {
-    globalForDb.__platecheckDataSourcePromise = AppDataSource.initialize()
+export function getDataSource(): Promise<DataSource> {
+  if (!dataSourcePromise) {
+    dataSourcePromise = AppDataSource.initialize()
       .then(async (ds) => {
         await ds.query("PRAGMA foreign_keys = ON;");
         return ds;
       })
       .catch((err) => {
-        globalForDb.__platecheckDataSourcePromise = undefined;
+        dataSourcePromise = undefined;
         throw err;
       });
   }
 
-  return globalForDb.__platecheckDataSourcePromise;
+  return dataSourcePromise;
 }
